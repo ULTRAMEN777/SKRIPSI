@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Uploader ECG</title>
+</head>
+<body>
+    <h1>Uploader ECG Web Interface</h1>
+
+    <!-- 🔹 Upload File CSV ke /ecg -->
+    <h2>Upload File CSV</h2>
+    <form id="csvForm" action="http://localhost:5000/ecg" method="POST" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".csv" required>
+        <button type="submit">Upload CSV</button>
+    </form>
+    <p id="csvResult"></p>
+
+    <hr>
+
+    <!-- 🔹 Kirim Data ECG Manual dalam JSON -->
+    <h2>Kirim Data ECG via JSON</h2>
+    <p>Masukkan array data ECG (contoh: [0.1, 0.2, 0.3])</p>
+    <textarea id="jsonInput" rows="8" cols="60">[0.1, 0.2, 0.3, 0.4]</textarea><br><br>
+    <button onclick="kirimJSON()">Kirim JSON</button>
+    <p id="jsonResult"></p>
+
+    <script>
+        // 🔄 Tampilkan respon dari server setelah upload CSV
+        document.getElementById("csvForm").addEventListener("submit", function(event) {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+
+            fetch(form.action, {
+                method: "POST",
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("csvResult").innerText = JSON.stringify(data, null, 2);
+            })
+            .catch(err => {
+                document.getElementById("csvResult").innerText = "Gagal mengirim CSV: " + err;
+            });
+        });
+
+        // 🔄 Fungsi kirim data JSON ke /ecg
+        async function kirimJSON() {
+            const raw = document.getElementById("jsonInput").value;
+
+            try {
+                const ecgArray = JSON.parse(raw);
+
+                const response = await fetch("http://localhost:5000/ecg", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ ecg_data: ecgArray })
+                });
+
+                const result = await response.json();
+                document.getElementById("jsonResult").innerText = JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById("jsonResult").innerText = "Format JSON tidak valid!";
+            }
+        }
+    </script>
+</body>
+</html>

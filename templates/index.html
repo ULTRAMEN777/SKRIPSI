@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ECG Chart + Upload CSV</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h2>ECG Signal Chart</h2>
+
+    <!-- 🟢 Form upload CSV -->
+    <form id="uploadForm" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".csv" required>
+        <button type="submit">Upload CSV ke /ecg</button>
+    </form>
+    <p id="uploadStatus"></p>
+
+    <button id="toggleBtn">Pause</button>
+    <p>Waktu: <span id="timeIndicator">0.0</span> detik</p>
+    <canvas id="ecgChart" width="1000" height="400"></canvas>
+
+    <script>
+        let ecgData = [];
+        let currentIndex = 0;
+        let chart;
+        const windowSize = 300;
+        let isRunning = true;
+        let time = 0;
+        const interval = 50;
+
+        async function fetchECG() {
+            const response = await fetch('/ecg');
+            const result = await response.json();
+            return result.data;
+        }
+
+        function updateChart(chart, value) {
+            if (chart.data.labels.length >= windowSize) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+
+            chart.data.labels.push('');
+            chart.data.datasets[0].data.push(value);
+            chart.update();
+        }
+
+        async function startAnimation() {
+            ecgData = await fetchECG();
+            const ctx = document.getElementById('ecgChart').getContext('2d');
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'ECG Signal',
+                        data: [],
+                        borderColor: 'green',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        tension: 0
+                    }]
+                },
+                options: {
+                    animation: false,
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Amplitude'
+                            }
+                        }
+                    }
+                }
+            });
+
+            setInterval(() => {
+                if (isRunning) {
+                    if (currentIndex < ecgData.length) {
+                        updateChart(chart, ecgData[currentIndex]);
+                        currentIndex++;
+                        time += interval / 1000;
+                        document.getElementById("timeIndicator").innerText = time.toFixed(1);
+                    } else {
+                        currentIndex = 0;
+                        time = 0;
+                        document.getElementById("timeIndicator").innerText = time.toFixed(1);
+                    }
+                }
+            }, interval);
+        }
+
+        document.getElementById('toggleBtn').addEventListener('click', () => {
+            isRunning = !isRunning;
+            document.getElementById('toggleBtn').innerText = isRunning ? "Pause" : "Play";
+        });
+
+        // 🟢 Handle form upload
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+
+            const response = await fetch('/ecg', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            document.getElementById('uploadStatus').innerText = result.message;
+
+            // Reload data setelah upload
+            ecgData = await fetchECG();
+            currentIndex = 0;
+            time = 0;
+            document.getElementById("timeIndicator").innerText = time.toFixed(1);
+        });
+
+        startAnimation();
+    </script>
+</body>
+</html>
